@@ -5,11 +5,11 @@ import {
   Alert, Box, Button, Card, CardContent, Chip, FormControlLabel, FormHelperText,
   Grid, MenuItem, Switch, TextField, Typography,
 } from '@mui/material';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { createCourse, getCourseById, updateCourse, uploadCourseThumbnail } from '../../services/supabase/courses';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import PageHeader from '../../components/common/PageHeader';
 import ThumbnailUpload from '../../components/common/ThumbnailUpload';
 
@@ -46,7 +46,7 @@ const CourseFormPage: React.FC = () => {
   });
 
   const {
-    handleSubmit, control, reset, watch, setValue,
+    handleSubmit, control, reset, setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -60,8 +60,8 @@ const CourseFormPage: React.FC = () => {
     if (course) reset({ ...course, thumbnail_url: course.thumbnail_url ?? '' });
   }, [course, reset]);
 
-  const titleValue = watch('title');
-  const thumbnailValue = watch('thumbnail_url');
+  const titleValue = useWatch({ control, name: 'title' });
+  const thumbnailValue = useWatch({ control, name: 'thumbnail_url' });
 
   useEffect(() => {
     if (!isEditing && titleValue) {

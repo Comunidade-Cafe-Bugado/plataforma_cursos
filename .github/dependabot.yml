@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    # Espera 7 dias antes de propor uma versão nova. Correções de segurança não esperam.
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Acompanha o Node em uso (.nvmrc).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # O typescript-eslint ainda não aceita o TypeScript 6.1 ou superior.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+    commit-message:
+      prefix: chore
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci

@@ -9,7 +9,7 @@ import {
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { updateProfile, uploadAvatar } from '../../services/supabase/profiles';
 import PageHeader from '../../components/common/PageHeader';
 

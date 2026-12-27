@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
-import { useAuth } from './AuthContext';
+import { useAuth } from './useAuth';
 
 interface Props {
   children: React.ReactNode;

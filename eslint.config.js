@@ -20,4 +20,9 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // Tabela de rotas: não é um módulo de componente, então não passa por fast refresh.
+    files: ['src/app/router/index.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

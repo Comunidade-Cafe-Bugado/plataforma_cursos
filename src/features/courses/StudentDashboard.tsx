@@ -8,7 +8,7 @@ import {
 import {
   CheckCircle, Explore, MenuBook, PlayArrow, School,
 } from '@mui/icons-material';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { getStudentEnrollments, getCourseProgress } from '../../services/supabase/progress';
 import CategoryChips from '../../components/common/CategoryChips';
 

@@ -35,6 +35,19 @@ serve(async (req) => {
       .single();
     if (!video) throw new Error('Video not found');
 
+    // A service role ignora a RLS, então o acesso ao vídeo é conferido aqui.
+    const [{ data: profile }, { data: enrollment }] = await Promise.all([
+      supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+      supabase
+        .from('enrollments')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('course_id', video.course_id)
+        .eq('status', 'active')
+        .maybeSingle(),
+    ]);
+    if (profile?.role !== 'admin' && !enrollment) throw new Error('Video not found');
+
     const { data: recent } = await supabase
       .from('video_summaries')
       .select('id')
@@ -67,10 +80,10 @@ Responda SOMENTE com um JSON válido no formato:
 }`;
 
     const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${geminiApiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiApiKey },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.3, maxOutputTokens: 4096 },
@@ -80,7 +93,9 @@ Responda SOMENTE com um JSON válido no formato:
 
     if (!geminiRes.ok) {
       const errBody = await geminiRes.text();
-      throw new Error(`Gemini API error: ${geminiRes.status} - ${errBody}`);
+      console.error('Gemini API error', geminiRes.status, errBody);
+      await supabase.from('videos').update({ summary_status: 'error' }).eq('id', video_id);
+      throw new Error('Could not generate the summary');
     }
 
     const geminiData = await geminiRes.json();

@@ -6,7 +6,7 @@ interface Props {
   size?: 'small' | 'medium';
 }
 
-export const parseCategories = (category: string): string[] =>
+const parseCategories = (category: string): string[] =>
   category.split(',').map((c) => c.trim()).filter(Boolean);
 
 const CategoryChips: React.FC<Props> = ({ category, size = 'small' }) => (
