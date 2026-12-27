@@ -6,7 +6,7 @@ import {
 import { Search } from '@mui/icons-material';
 import { getCourses } from '../../services/supabase/courses';
 import { enrollInCourse, getStudentEnrollments } from '../../services/supabase/progress';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import CourseProgressCard from '../../components/common/CourseProgressCard';
 import PageHeader from '../../components/common/PageHeader';
 import EmptyState from '../../components/common/EmptyState';

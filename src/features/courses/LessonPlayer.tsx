@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Alert, Accordion, AccordionDetails, AccordionSummary, Box, Button, Chip,
   CircularProgress, Divider, Grid, Tooltip, Typography,
@@ -9,10 +9,10 @@ import { ArrowBack, ArrowForward, CheckCircle, AutoAwesome, ExpandMore, Quiz, Lo
 import { getCourseById } from '../../services/supabase/courses';
 import { getVideoById } from '../../services/supabase/videos';
 import { getVideoProgress, upsertVideoProgress, getCourseAllProgress } from '../../services/supabase/progress';
-import { getQuizByModule, getQuizPassedByModule } from '../../services/supabase/quiz';
+import { getStudentQuiz, getQuizPassedByModule } from '../../services/supabase/quiz';
 import { generateSummary, getSummary } from '../../services/gemini';
 import { getYouTubeEmbedUrl } from '../../services/youtube';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import VideoCard from '../../components/common/VideoCard';
 import StepQuizPanel from '../quiz/StepQuizPanel';
 import SummaryPanel from '../summaries/SummaryPanel';
@@ -21,20 +21,26 @@ import type { Video, Module } from '../../types';
 const LessonPlayer: React.FC = () => {
   const { courseId, moduleId, videoId } = useParams<{ courseId: string; moduleId: string; videoId: string }>();
   const { user } = useAuth();
+  const userId = user?.id;
   const navigate = useNavigate();
   const qc = useQueryClient();
   const progressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const watchedSecondsRef = useRef<number>(0);
+  // null = progresso ainda não carregado; nada é gravado até saber.
+  const completedRef = useRef<boolean | null>(null);
   const watchIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [expandedModule, setExpandedModule] = useState<string | null>(moduleId ?? null);
   // null = watching video, string = showing quiz for that moduleId
   const [activeQuizModuleId, setActiveQuizModuleId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const [shownModuleId, setShownModuleId] = useState(moduleId);
+
+  if (shownModuleId !== moduleId) {
+    setShownModuleId(moduleId);
     setExpandedModule(moduleId ?? null);
     setActiveQuizModuleId(null);
-  }, [moduleId]);
+  }
 
   const { data: course, isLoading: courseLoading } = useQuery({
     queryKey: ['course', courseId],
@@ -61,14 +67,14 @@ const LessonPlayer: React.FC = () => {
   });
 
   const { data: currentModuleQuiz } = useQuery({
-    queryKey: ['quiz', moduleId],
-    queryFn: () => getQuizByModule(moduleId!),
+    queryKey: ['student-quiz', moduleId],
+    queryFn: () => getStudentQuiz(moduleId!),
     enabled: !!moduleId,
   });
 
   const { data: activeQuiz } = useQuery({
-    queryKey: ['quiz', activeQuizModuleId],
-    queryFn: () => getQuizByModule(activeQuizModuleId!),
+    queryKey: ['student-quiz', activeQuizModuleId],
+    queryFn: () => getStudentQuiz(activeQuizModuleId!),
     enabled: !!activeQuizModuleId && activeQuizModuleId !== moduleId,
   });
 
@@ -78,7 +84,9 @@ const LessonPlayer: React.FC = () => {
     enabled: !!videoId,
   });
 
-  const markCompleteMutation = useMutation({
+  const { mutate: markComplete, isPending: isMarking } = useMutation({
+    onMutate: () => { completedRef.current = true; },
+    onError: () => { completedRef.current = false; },
     mutationFn: () =>
       upsertVideoProgress({
         user_id: user!.id,
@@ -103,36 +111,42 @@ const LessonPlayer: React.FC = () => {
   });
 
   useEffect(() => {
-    watchedSecondsRef.current = progress?.watched_seconds ?? 0;
+    watchedSecondsRef.current = 0;
+    completedRef.current = null;
+    if (!userId || !videoId || !courseId || !moduleId) return;
 
     watchIntervalRef.current = setInterval(() => {
-      if (user && videoId && courseId && moduleId && !progress?.is_completed) {
-        watchedSecondsRef.current += 10;
-        upsertVideoProgress({
-          user_id: user.id,
-          course_id: courseId,
-          module_id: moduleId,
-          video_id: videoId,
-          is_completed: false,
-          watched_seconds: watchedSecondsRef.current,
-          last_position_seconds: watchedSecondsRef.current,
-          completed_at: null,
-          updated_at: new Date().toISOString(),
-        }).then(() => qc.invalidateQueries({ queryKey: ['progress-all'] }));
-      }
+      if (completedRef.current !== false) return;
+      watchedSecondsRef.current += 10;
+      upsertVideoProgress({
+        user_id: userId,
+        course_id: courseId,
+        module_id: moduleId,
+        video_id: videoId,
+        is_completed: false,
+        watched_seconds: watchedSecondsRef.current,
+        last_position_seconds: watchedSecondsRef.current,
+        completed_at: null,
+        updated_at: new Date().toISOString(),
+      }).then(() => qc.invalidateQueries({ queryKey: ['progress-all'] }));
     }, 10000);
 
     progressTimer.current = setTimeout(() => {
-      if (user && videoId && courseId && moduleId && !progress?.is_completed) {
-        markCompleteMutation.mutate();
-      }
+      if (completedRef.current === false) markComplete();
     }, 30000);
 
     return () => {
       if (progressTimer.current) clearTimeout(progressTimer.current);
       if (watchIntervalRef.current) clearInterval(watchIntervalRef.current);
     };
-  }, [videoId]);
+  }, [userId, videoId, courseId, moduleId, qc, markComplete]);
+
+  // Depois do efeito acima, que zera as refs quando a aula muda.
+  useEffect(() => {
+    if (progress === undefined) return;
+    watchedSecondsRef.current = Math.max(watchedSecondsRef.current, progress?.watched_seconds ?? 0);
+    completedRef.current = progress?.is_completed ?? false;
+  }, [progress, userId, videoId, courseId, moduleId]);
 
   const currentModule = course?.modules?.find((m) => m.id === moduleId);
   const allVideos = course?.modules?.flatMap((m) => m.videos ?? []) ?? [];
@@ -141,6 +155,17 @@ const LessonPlayer: React.FC = () => {
   const nextVideo = currentIdx < allVideos.length - 1 ? allVideos[currentIdx + 1] : null;
 
   const progressMap = new Map((allProgress ?? []).map((p) => [p.video_id, p]));
+
+  const modules = course?.modules ?? [];
+  const quizPassed = useQueries({
+    queries: modules.map((mod) => ({
+      queryKey: ['quiz-passed', userId, mod.id],
+      queryFn: () => getQuizPassedByModule(userId!, mod.id),
+      enabled: !!userId,
+      staleTime: 30000,
+    })),
+  });
+  const quizPassedMap = new Map(modules.map((mod, i) => [mod.id, quizPassed[i].data ?? false]));
 
   // A video is unlocked if it's the first overall, OR its previous video is completed/80%
   // AND if it's the first video of a module (not the first module), the previous module's quiz must be passed
@@ -162,31 +187,12 @@ const LessonPlayer: React.FC = () => {
 
     // Check if this video starts a new module
     if (prev.module_id !== v.module_id) {
-      // Previous module must have its quiz passed (checked via quizPassedMap below)
+      // Previous module must have its quiz passed
       return quizPassedMap.get(prev.module_id) ?? false;
     }
 
     return true;
   };
-
-  // Build a map of module quizzes passed status from cache
-  // We'll store it as a mutable ref to allow isVideoUnlocked to read it
-  const quizPassedMap = new Map<string, boolean>();
-  course?.modules?.forEach((mod) => {
-    const passed = qc.getQueryData<boolean>(['quiz-passed', user?.id, mod.id]);
-    quizPassedMap.set(mod.id, passed ?? false);
-  });
-
-  // Pre-fetch quiz-passed status for all modules
-  course?.modules?.forEach((mod) => {
-    if (user && !qc.getQueryData(['quiz-passed', user.id, mod.id])) {
-      qc.fetchQuery({
-        queryKey: ['quiz-passed', user.id, mod.id],
-        queryFn: () => getQuizPassedByModule(user.id, mod.id),
-        staleTime: 30000,
-      });
-    }
-  });
 
   // Whether a module's quiz is unlocked (last video of module must be completed/80%)
   const isQuizUnlocked = (mod: Module): boolean => {
@@ -230,7 +236,6 @@ const LessonPlayer: React.FC = () => {
               </Button>
               <StepQuizPanel
                 quiz={displayQuiz}
-                moduleId={activeQuizModuleId}
                 userId={user!.id}
                 onPassed={() => {
                   qc.invalidateQueries({ queryKey: ['quiz-passed'] });
@@ -271,7 +276,7 @@ const LessonPlayer: React.FC = () => {
                     </Button>
                   </Tooltip>
                   {!progress?.is_completed && (
-                    <Button variant="contained" size="small" onClick={() => markCompleteMutation.mutate()} disabled={markCompleteMutation.isPending}>
+                    <Button variant="contained" size="small" onClick={() => markComplete()} disabled={isMarking}>
                       Marcar como concluída
                     </Button>
                   )}
@@ -324,7 +329,7 @@ const LessonPlayer: React.FC = () => {
           {course.modules?.map((mod) => {
             const hasQuiz = mod.has_final_quiz;
             const quizUnlocked = isQuizUnlocked(mod);
-            const quizPassed = quizPassedMap.get(mod.id) ?? false;
+            const modQuizPassed = quizPassedMap.get(mod.id) ?? false;
             const isQuizActive = activeQuizModuleId === mod.id;
 
             return (
@@ -378,14 +383,14 @@ const LessonPlayer: React.FC = () => {
                             border: '1px solid',
                             borderColor: isQuizActive
                               ? 'primary.main'
-                              : quizPassed
+                              : modQuizPassed
                                 ? 'success.main'
                                 : quizUnlocked
                                   ? 'warning.main'
                                   : 'divider',
                             bgcolor: isQuizActive
                               ? 'primary.50'
-                              : quizPassed
+                              : modQuizPassed
                                 ? 'success.50'
                                 : quizUnlocked
                                   ? 'warning.50'
@@ -396,7 +401,7 @@ const LessonPlayer: React.FC = () => {
                             '&:hover': quizUnlocked ? { filter: 'brightness(0.96)' } : {},
                           }}
                         >
-                          {quizPassed ? (
+                          {modQuizPassed ? (
                             <CheckCircle sx={{ color: 'success.main', fontSize: 22, flexShrink: 0 }} />
                           ) : quizUnlocked ? (
                             <Quiz sx={{ color: 'warning.main', fontSize: 22, flexShrink: 0 }} />
@@ -408,14 +413,14 @@ const LessonPlayer: React.FC = () => {
                               Avaliação do módulo
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
-                              {quizPassed
+                              {modQuizPassed
                                 ? 'Concluído'
                                 : quizUnlocked
                                   ? 'Disponível — clique para iniciar'
                                   : 'Assista a última aula'}
                             </Typography>
                           </Box>
-                          {quizPassed && (
+                          {modQuizPassed && (
                             <Chip label="OK" size="small" color="success" sx={{ ml: 'auto', flexShrink: 0 }} />
                           )}
                         </Box>

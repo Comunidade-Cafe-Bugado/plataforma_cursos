@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Box } from '@mui/material';
-import { useAuth } from '../../features/auth/AuthContext';
+import { useAuth } from '../../features/auth/useAuth';
 import Navbar from './Navbar';
 import Hero from './Hero';
 import HowItWorks from './HowItWorks';

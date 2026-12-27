@@ -1,39 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { Box } from '@mui/material';
+import { Box, keyframes } from '@mui/material';
+
+const slideFrom = (x: string) => keyframes`
+  from { opacity: 0; transform: translateX(${x}); }
+  to { opacity: 1; transform: none; }
+`;
+const fromLeft = slideFrom('-32px');
+const fromRight = slideFrom('32px');
 
 const AuthTransition: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const location = useLocation();
-  const [visible, setVisible] = useState(false);
-  const [key, setKey] = useState(location.pathname);
-
-  const isLogin = location.pathname === '/auth/login';
-
-  useEffect(() => {
-    setVisible(false);
-    const timer = setTimeout(() => {
-      setKey(location.pathname);
-      setVisible(true);
-    }, 60);
-    return () => clearTimeout(timer);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    setVisible(true);
-  }, []);
+  const { pathname } = useLocation();
 
   return (
     <Box
-      key={key}
+      key={pathname}
       sx={{
-        opacity: visible ? 1 : 0,
-        transform: visible
-          ? 'translateX(0)'
-          : isLogin
-            ? 'translateX(-32px)'
-            : 'translateX(32px)',
-        transition: 'opacity 0.35s ease, transform 0.35s ease',
         minHeight: '100vh',
+        animation: `${pathname === '/auth/login' ? fromLeft : fromRight} 0.35s ease`,
+        '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
       }}
     >
       {children}

@@ -157,6 +157,27 @@ export interface QuizAnswer {
   is_correct: boolean;
 }
 
+// Prova como o aluno recebe, sem o gabarito.
+export interface StudentQuiz extends Omit<ModuleQuiz, 'questions'> {
+  questions: {
+    id: string;
+    question_text: string;
+    options: { id: string; option_text: string }[];
+  }[];
+}
+
+export interface QuizSubmission extends QuizAttempt {
+  attempts_left: number;
+  results: {
+    question_id: string;
+    option_id: string;
+    is_correct: boolean;
+    // Nulos enquanto a pessoa ainda pode tentar de novo.
+    correct_option_id: string | null;
+    explanation: string | null;
+  }[];
+}
+
 export interface AdminStats {
   total_students: number;
   total_courses: number;

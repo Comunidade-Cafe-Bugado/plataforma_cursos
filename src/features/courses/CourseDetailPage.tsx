@@ -9,7 +9,7 @@ import {
 import { ExpandMore, PlayCircle, Lock } from '@mui/icons-material';
 import { getCourseBySlug } from '../../services/supabase/courses';
 import { getEnrollment, enrollInCourse } from '../../services/supabase/progress';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import PageHeader from '../../components/common/PageHeader';
 import CategoryChips from '../../components/common/CategoryChips';
 

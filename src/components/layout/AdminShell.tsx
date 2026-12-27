@@ -9,7 +9,7 @@ import {
   Menu as MenuIcon, Dashboard, School, ViewModule, PlaylistPlay,
   VideoLibrary, Quiz, People, BarChart, Logout, AccountCircle, ChevronLeft,
 } from '@mui/icons-material';
-import { useAuth } from '../../features/auth/AuthContext';
+import { useAuth } from '../../features/auth/useAuth';
 import { signOut } from '../../services/supabase/auth';
 
 const DRAWER_WIDTH = 260;

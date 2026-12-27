@@ -4,7 +4,7 @@ import {
   Box, Card, CardContent, CircularProgress, Grid, LinearProgress, Typography,
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { getStudentEnrollments, getCourseProgress } from '../../services/supabase/progress';
 import PageHeader from '../../components/common/PageHeader';
 import EmptyState from '../../components/common/EmptyState';

@@ -9,7 +9,7 @@ import {
   School, Dashboard, MenuBook, TrendingUp, AccountCircle, Logout,
   Menu as MenuIcon,
 } from '@mui/icons-material';
-import { useAuth } from '../../features/auth/AuthContext';
+import { useAuth } from '../../features/auth/useAuth';
 import { signOut } from '../../services/supabase/auth';
 
 const navItems = [
